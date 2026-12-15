@@ -1,0 +1,16 @@
+[Unit]
+Description=KumarOS first boot account setup
+After=systemd-user-sessions.service
+ConditionPathExists=!/var/lib/kumaros/firstboot-complete
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kumaros-firstboot
+StandardInput=tty
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+
+[Install]
+WantedBy=multi-user.target

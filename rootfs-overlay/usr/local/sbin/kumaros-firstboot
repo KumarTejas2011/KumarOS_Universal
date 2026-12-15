@@ -1,0 +1,37 @@
+#!/bin/bash
+set -euo pipefail
+[ -e /var/lib/kumaros/firstboot-complete ] && exit 0
+mkdir -p /var/lib/kumaros
+exec </dev/tty1 >/dev/tty1 2>&1 || true
+
+echo
+echo "Welcome to KumarOS"
+echo "Choose account security:"
+echo "1) Set a password"
+echo "2) Set a numeric PIN (6 or more digits; used as the account password)"
+echo "3) Continue without a password (not recommended)"
+read -r -p "Choice [1-3]: " choice
+case "$choice" in
+  1) passwd kumar ;;
+  2)
+    while true; do
+      read -r -s -p "Enter PIN (6+ digits): " pin; echo
+      if [[ "$pin" =~ ^[0-9]{6,}$ ]]; then break; fi
+      echo "PIN must contain at least six digits."
+    done
+    printf 'kumar:%s\n' "$pin" | chpasswd
+    unset pin
+    ;;
+  3)
+    passwd -d kumar
+    mkdir -p /etc/lightdm/lightdm.conf.d
+    cat >/etc/lightdm/lightdm.conf.d/30-kumaros-autologin.conf <<'EOF'
+[Seat:*]
+autologin-user=kumar
+autologin-user-timeout=0
+EOF
+    echo "Warning: passwordless login reduces security."
+    ;;
+  *) echo "No valid choice; account remains locked. Set a password with: passwd kumar" ;;
+esac
+touch /var/lib/kumaros/firstboot-complete

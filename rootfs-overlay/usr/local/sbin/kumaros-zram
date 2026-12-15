@@ -1,0 +1,11 @@
+#!/bin/bash
+set -euo pipefail
+# Configure zram only when the running kernel exposes the device.
+modprobe zram num_devices=1 2>/dev/null || true
+if [ -b /dev/zram0 ]; then
+  if ! grep -q '^/dev/zram0 ' /proc/swaps; then
+    echo $((512 * 1024 * 1024)) >/sys/block/zram0/disksize
+    mkswap /dev/zram0
+    swapon -p 100 /dev/zram0
+  fi
+fi

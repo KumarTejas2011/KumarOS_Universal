@@ -1,0 +1,12 @@
+[Unit]
+Description=KumarOS optional zram swap
+After=systemd-modules-load.service
+ConditionPathExists=/sys/block
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/kumaros-zram
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

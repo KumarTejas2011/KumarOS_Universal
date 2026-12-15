@@ -1,0 +1,33 @@
+#!/bin/bash
+set -euo pipefail
+OUT="${1:-/var/tmp/kumaros-hardware-report}"
+mkdir -p "$OUT"
+{
+  echo "KumarOS hardware report"
+  date -u
+  echo
+  echo "=== uname ==="; uname -a
+  echo "=== os-release ==="; cat /etc/os-release 2>/dev/null || true
+  echo "=== cpuinfo ==="; cat /proc/cpuinfo 2>/dev/null || true
+  echo "=== meminfo ==="; cat /proc/meminfo 2>/dev/null || true
+  echo "=== cmdline ==="; cat /proc/cmdline 2>/dev/null || true
+  echo "=== partitions ==="; cat /proc/partitions 2>/dev/null || true
+  echo "=== mounts ==="; mount 2>/dev/null || true
+  echo "=== lsblk ==="; lsblk -o NAME,MAJ:MIN,SIZE,RO,TYPE,FSTYPE,MOUNTPOINTS 2>/dev/null || true
+  echo "=== lspci ==="; lspci -nn 2>/dev/null || true
+  echo "=== lsusb ==="; lsusb 2>/dev/null || true
+  echo "=== modules ==="; lsmod 2>/dev/null || true
+  echo "=== dmesg ==="; dmesg 2>/dev/null | tail -n 200 || true
+  echo "=== device-tree compatible ==="
+  if [ -r /sys/firmware/devicetree/base/compatible ]; then
+    tr '\0' '\n' </sys/firmware/devicetree/base/compatible
+  else
+    echo "No live device-tree compatible property found."
+  fi
+  echo "=== device-tree model ==="
+  if [ -r /sys/firmware/devicetree/base/model ]; then
+    tr '\0' '\n' </sys/firmware/devicetree/base/model
+  fi
+} >"$OUT/report.txt" 2>&1
+echo "Report written to $OUT/report.txt"
+echo "Review and redact serials, MAC addresses, UUIDs, network names and other identifiers before sharing."
