@@ -1,0 +1,68 @@
+name: Build KumarOS Universal ARM64
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ "main", "master" ]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y debootstrap qemu-user-static binfmt-support \
+            xz-utils zip ca-certificates
+
+      - name: Build Debian ARM64 root filesystem
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euxo pipefail
+          ROOT="$RUNNER_TEMP/kumaros-rootfs"
+          mkdir -p "$ROOT"
+          sudo debootstrap --arch=arm64 --foreign --variant=minbase \
+            bookworm "$ROOT" http://deb.debian.org/debian
+          sudo cp /usr/bin/qemu-aarch64-static "$ROOT/usr/bin/"
+          sudo chroot "$ROOT" /debootstrap/debootstrap --second-stage
+
+          sudo cp scripts/configure-rootfs.sh "$ROOT/tmp/configure-rootfs.sh"
+          sudo cp -a rootfs-overlay/. "$ROOT/"
+          sudo chmod +x "$ROOT/tmp/configure-rootfs.sh"
+          sudo chroot "$ROOT" /usr/bin/env DEBIAN_FRONTEND=noninteractive \
+            /bin/bash /tmp/configure-rootfs.sh
+
+          sudo rm -f "$ROOT/usr/bin/qemu-aarch64-static" "$ROOT/tmp/configure-rootfs.sh"
+          sudo rm -rf "$ROOT/var/lib/apt/lists/"*
+          sudo mkdir -p "$ROOT/boot"
+          sudo chown -R root:root "$ROOT"
+
+          sudo tar --numeric-owner --xattrs --acls -C "$ROOT" \
+            -cJf kumaros-universal-arm64-rootfs.tar.xz .
+          zip -q -r kumaros-universal-arm64-rootfs.zip "$ROOT"
+          {
+            echo "KumarOS Universal ARM64"
+            echo "Base: Debian 12 Bookworm"
+            echo "Architecture: arm64"
+            echo "Build date (UTC): $(date -u +%FT%TZ)"
+            echo "Kernel/DTB/bootloader: NOT INCLUDED"
+            echo "Device boot compatibility: NOT VERIFIED"
+          } > kumaros-build-manifest.txt
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: kumaros-universal-arm64
+          path: |
+            kumaros-universal-arm64-rootfs.tar.xz
+            kumaros-universal-arm64-rootfs.zip
+            kumaros-build-manifest.txt
+          if-no-files-found: error
+          retention-days: 14
